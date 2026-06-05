@@ -1872,4 +1872,72 @@ def accumulate_in_gridmap(Lons, Lats, parameter_lon, parameter_lat, parameter_va
 
 #-----------------------------------------------------------------------------------------------------------------------------------
 
+def _copy_variable(src, dst, name, var):
+
+    kwargs = {}
+
+    if var.dimensions == ('y', 'x'):
+        kwargs['chunksizes'] = var.chunking() if var.chunking() != 'contiguous' else None
+        kwargs['zlib'] = True
+        kwargs['complevel'] = 4
+
+    fill = None
+    if hasattr(var, '_FillValue'):
+        fill = var._FillValue
+    dst_var = dst.createVariable(name, var.dtype, var.dimensions, fill_value=fill, **kwargs)
+
+    skip = {'_FillValue', 'missing_value'}
+    dst_var.setncatts({a: getattr(var, a) for a in var.ncattrs() if a not in skip})
+
+    dst_var[:] = var[:]
+
+#-----------------------------------------------------------------------------------------------------------------------------------
+
+def filter_nc_variables(src_path, dst_path, variables):
+
+    '''
+
+    Copies a GOES NetCDF4 file keeping only the specified image (y,x) variables plus
+    all metadata, coordinate, and calibration variables.  The output file is a valid
+    GOES .nc file fully compatible with open_dataset().
+
+    Parameters
+    ----------
+    src_path : str
+        Path to the source NetCDF4 file.
+
+    dst_path : str
+        Path for the output (filtered) NetCDF4 file.
+
+    variables : list
+        List of image variable names to keep, e.g. ['CMI_C08', 'CMI_C13'].
+        For each requested variable, the paired DQF variable (if present in the
+        source file) is automatically included.
+
+    '''
+
+    src = Dataset(src_path)
+    dst = Dataset(dst_path, 'w', format='NETCDF4')
+
+    dst.setncatts({a: getattr(src, a) for a in src.ncattrs()})
+
+    for name, dim in src.dimensions.items():
+        dst.createDimension(name, None if dim.isunlimited() else len(dim))
+
+    keep = set(variables)
+    for v in list(keep):
+        dqf = v.replace('CMI', 'DQF').replace('Rad', 'DQF')
+        if dqf in src.variables:
+            keep.add(dqf)
+
+    for name, var in src.variables.items():
+        if var.dimensions == ('y', 'x') and name not in keep:
+            continue
+        _copy_variable(src, dst, name, var)
+
+    src.close()
+    dst.close()
+
+#-----------------------------------------------------------------------------------------------------------------------------------
+
 

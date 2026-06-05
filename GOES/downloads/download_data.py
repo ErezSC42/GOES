@@ -17,6 +17,7 @@ import subprocess
 
 from urllib3.util.retry import Retry
 from requests.adapters import HTTPAdapter
+from ..processing.processing_data import filter_nc_variables
 
 #-----------------------------------------------------------------------------------------------------------------------------------
 def show_products():
@@ -131,7 +132,7 @@ def download_file(URL, name_file, path_out, retries=10, backoff=0.2, size_format
     #print('\b')
 
 #-----------------------------------------------------------------------------------------------------------------------------------
-def download(Satellite, Product, DateTimeIni=None, DateTimeFin=None, domain=None, channel=None, rename_fmt=False, path_out='', retries=10, backoff=10, size_format='Decimal', show_download_progress=True, overwrite_file=False):
+def download(Satellite, Product, DateTimeIni=None, DateTimeFin=None, domain=None, channel=None, rename_fmt=False, path_out='', retries=10, backoff=10, size_format='Decimal', show_download_progress=True, overwrite_file=False, variables=None):
 
     '''
 
@@ -222,6 +223,18 @@ def download(Satellite, Product, DateTimeIni=None, DateTimeFin=None, domain=None
         If overwrite_file=False the downloaded file is keep.
         If overwrite_file=True the downloaded file is overwrite (the file is
         downloaded again).
+
+    variables : list or None, optional, default None
+        List of image variable names to extract from each downloaded file.
+        When set, the full file is downloaded, only the specified variables
+        (plus all metadata, coordinates, and paired DQF quality-flag variables)
+        are kept, and the rest is discarded.  The saved file is a valid .nc file
+        compatible with open_dataset().
+        Useful for multi-band products such as ABI-L2-MCMIPF where each file
+        contains all 16 ABI channels.
+        Example:
+            variables = ['CMI_C08', 'CMI_C13']
+        If None (default), the full file is saved unchanged.
 
 
     Return
@@ -353,6 +366,11 @@ def download(Satellite, Product, DateTimeIni=None, DateTimeFin=None, domain=None
 
                     #print(ChannelFile, DateTimeFile, NameOut)
                     download_file('https://noaa-'+Satellite+'.s3.amazonaws.com'+line[len('noaa-'+Satellite):], NameOut, path_out, retries=retries, backoff=backoff, size_format=size_format, show_download_progress=show_download_progress, overwrite_file=overwrite_file)
+                    if variables is not None and os.path.isfile(path_out+NameOut):
+                        TmpOut = path_out+'.tmp_'+NameOut
+                        os.rename(path_out+NameOut, TmpOut)
+                        filter_nc_variables(TmpOut, path_out+NameOut, variables)
+                        os.remove(TmpOut)
                     Downloaded_files.append(path_out+NameOut)
 
             else:
@@ -368,6 +386,11 @@ def download(Satellite, Product, DateTimeIni=None, DateTimeFin=None, domain=None
 
                     #print(DateTimeFile, NameOut)
                     download_file('https://noaa-'+Satellite+'.s3.amazonaws.com'+line[len('noaa-'+Satellite):], NameOut, path_out, retries=retries, backoff=backoff, size_format=size_format, show_download_progress=show_download_progress, overwrite_file=overwrite_file)
+                    if variables is not None and os.path.isfile(path_out+NameOut):
+                        TmpOut = path_out+'.tmp_'+NameOut
+                        os.rename(path_out+NameOut, TmpOut)
+                        filter_nc_variables(TmpOut, path_out+NameOut, variables)
+                        os.remove(TmpOut)
                     Downloaded_files.append(path_out+NameOut)
 
         DateTimeIniLoop = DateTimeIniLoop + timedelta(minutes=60)

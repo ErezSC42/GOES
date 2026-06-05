@@ -9,5 +9,6 @@ __all__ = ['show_products','download_file', 'download',
            'find_pixel_of_coordinate',
            'cosine_of_solar_zenith_angle',
            'find_pixels_of_region','create_gridmap',
-           'locate_files','accumulate_in_gridmap']
+           'locate_files','accumulate_in_gridmap',
+           'filter_nc_variables']
 __version__ = '3.4.4'
